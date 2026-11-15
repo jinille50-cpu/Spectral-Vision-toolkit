@@ -1,0 +1,96 @@
+{
+  "name": "기준 시스템 1 (532 nm, Kymera 193i + iXon 888)",
+  "_assumed": [
+    "spectrometer.grating_lines_per_mm (1200 가정)",
+    "spectrometer.slit_width_um (50 가정)",
+    "spectrometer.center_shift_cm (1500 가정)",
+    "spectrometer.deviation_deg (0 = Littrow 근사)",
+    "filters 투과율 (레일리 차단 0.9, 다이크로익 0.9 가정)",
+    "illumination.galvo_scan_deg null = 갈바노 각도 미정 → 고정값 없이 목표 라인 길이에 필요한 광학 전각을 역계산 (갈바노가 라인 방향으로 훑는다고 봄). 앞서 받은 30°는 갈바노 스캔각이 아님(무엇을 잰 값인지 미정) → 어디에도 쓰지 않음",
+    "detector.readout_s 0.02, min_exposure_s 0.05 는 binning 2 기준 값을 모든 binning에 같이 씀",
+    "scan.exposure_mode same_snr 의 신호 = 상대 신호(NA²×조명 효율×비네팅×투과) × binning (슬릿 방향 binning만 반영)",
+    "illumination.galvo_v_per_deg 0.5 (최대 기계각 ±20°가 나오는 설정으로 가정, 실제 설정 미확인). 갈바노 빔 지름 표는 1/e² 지름과 비교, 사용 가능 전각은 가운데 기준 대칭(2 × min(+, -))으로 봄",
+    "illumination.galvo_incidence_deg (45 가정)",
+    "illumination.galvo_to_sample_lens_mm null = 시료부 렌즈 f (텔레센트릭), cyl_to_sample_lens_mm null = 갈바노 바로 뒤 (실제 거리 모름)"
+  ],
+  "_unknown": "null 값은 아직 모르는 값. 해당 값이 필요한 계산은 이후 단계(B-002 조명, B-003 측정 시간)에서 사용. slit_height_mm가 null이면 시야 계산에서 슬릿 높이는 제한 요인 후보에서 빠지고 '확인 필요'로 표시된다.",
+  "laser": {
+    "wavelength_nm": 532.0,
+    "power_w": 3.0,
+    "_note": "자유공간(free-space) 입사. beam_diameter_mm: 1/e² 지름, 사용자 조절 입력(기본 1). divergence_mrad: 전각, 0 = 회절 한계(M²=1)로 계산",
+    "beam_diameter_mm": 1.0,
+    "divergence_mrad": 0.0
+  },
+  "illumination": {
+    "expander_magnifications": [3.0, 2.0],
+    "_note_expander": "expander_lenses_mm: 배율마다 [f1, f2]. 오목 -50 + 볼록 +150 = 3배(간격 100 mm, 기본), 오목 -50 + 볼록 +100 = 2배(간격 50 mm, 옵션). 사용자 제공 값, 품번·지름 미확인. 목록 첫 값이 기본 배율",
+    "expander_lenses_mm": [[-50.0, 150.0], [-50.0, 100.0]],
+    "_note_measured": "실측해서 넣는 값(아직 모름 = null). expander_lens_diameters_mm: 배율마다 [L1 지름, L2 지름] mm, 예) [[12.7, 25.4], [12.7, 25.4]] (한쪽만 알면 [null, 25.4]). laser_to_galvo_mm: 레이저 출구 → 갈바노 거리 mm. 둘 다 광경로 그림에만 쓰고(null이면 점선 렌즈·그림용 간격 30 mm) 계산에는 안 들어감",
+    "expander_lens_diameters_mm": null,
+    "laser_to_galvo_mm": null,
+    "_note_usable": "usable_level: 쓸 만한 가운데 기준 (세기 ≥ 가운데의 이 비율). 0.5 = 50%(기본), \"1/e\" 로 바꿀 수 있음",
+    "usable_level": 0.5,
+    "_note": "galvo_mirror_mm: [세로, 가로] = 18 × 10 mm (가로가 스캔 방향). 원통형 렌즈는 Thorlabs 1인치(Ø25.4, 사용자 제공 값, 품번 미확인)",
+    "galvo_mirror_mm": [18.0, 10.0],
+    "galvo_scan_deg": null,
+    "galvo_incidence_deg": 45.0,
+    "_note_galvo": "갈바노 사양(사용자 제공 값): Thorlabs 대형 빔 단축 갈바노, 은 코팅(GVS011/M 계열). 각도는 가운데 기준 ±값. galvo_max_mech_deg: 최대 기계각 ±20°(0.5 V/° 설정일 때), 광학각 = 기계각 × 2. galvo_input_v: 입력 ±10 V. galvo_v_per_deg: 지금 쓰는 설정(options 중 하나) → 기계각 한계 = min(최대 기계각, 입력 전압 / 설정). galvo_beam_scan_limits: [빔 지름 이하(mm), +광학각, -광학각], 사이 값은 큰 쪽 빔 줄 사용(보수적). galvo_reflectance: 은 코팅 532 nm 반사율 95% 이상 → 0.95로 시료 파워에 곱함",
+    "galvo_model": "Thorlabs GVS011/M 계열 (대형 빔 단축 갈바노, 은 코팅)",
+    "galvo_reflectance": 0.95,
+    "galvo_max_beam_mm": 10.0,
+    "galvo_max_mech_deg": 20.0,
+    "galvo_input_v": 10.0,
+    "galvo_v_per_deg": 0.5,
+    "galvo_v_per_deg_options": [1.0, 0.8, 0.5],
+    "galvo_beam_scan_limits": [[7.0, 40.0, 40.0], [8.0, 40.0, 32.0], [10.0, 40.0, 16.0]],
+    "cylindrical_f_mm": 50.0,
+    "cylindrical_diameter_mm": 25.4,
+    "galvo_to_sample_lens_mm": null,
+    "cyl_to_sample_lens_mm": null
+  },
+  "collection": {
+    "_note": "lenses: 시료 쪽부터 순서대로 재고 id. gaps_mm: [시료→L1, L1→L2, L2→L3, L3→L4] (mm), null이면 4f 릴레이 간격(f1, f1+f2, f2+f3, f3+f4). 슬릿은 계산된 상 위치에 둔다.",
+    "lenses": ["AC508-075-A", "AC508-150-A", "AC508-100-A", "AC508-100-A"],
+    "gaps_mm": null
+  },
+  "spectrometer": {
+    "model": "Andor Kymera 193i",
+    "f_number": 3.6,
+    "focal_length_mm": 193.0,
+    "magnification": 1.0,
+    "grating_lines_per_mm": 1200.0,
+    "order": 1,
+    "deviation_deg": 0.0,
+    "center_shift_cm": 1500.0,
+    "slit_width_um": 50.0,
+    "slit_height_mm": null
+  },
+  "detector": {
+    "model": "Andor iXon 888",
+    "pixels_spectral": 1024,
+    "pixels_spatial": 1024,
+    "pixel_um": 13.0,
+    "binning_options": [1, 2, 3, 4, 5, 6, 7, 8],
+    "_note": "min_exposure_s: 최소 노출 0.05 s (binning 2 기준, 리드아웃 약 20 ms + 소프트웨어). readout_s: 리드아웃 약 20 ms. 연속 획득(frame transfer)이라 읽기는 노출과 겹침 → 한 장 시간 = max(노출, 읽기)",
+    "min_exposure_s": 0.05,
+    "readout_s": 0.02
+  },
+  "filters": [
+    {"name": "레일리 차단 필터", "transmission": 0.9},
+    {"name": "다이크로익", "transmission": 0.9}
+  ],
+  "sample": {
+    "_note": "max_intensity_w_cm2 null = 허용값 미정 → 경고 없이 W/cm²만 계산",
+    "max_intensity_w_cm2": null,
+    "area_mm": [50.0, 50.0]
+  },
+  "scan": {
+    "_note": "exposure_s: 기본 노출 0.1 s (기준 = reference_lenses, reference_binning 에서의 값). step_um null = 시료 픽셀 크기(binning 반영). line_overhead_s: 줄마다 고정 오버헤드 약 10 s (실측: 0.1 s × 1000장 = 110 s), 스테이지 연속 이동이라 장당 이동 시간 없음. exposure_mode: same_snr(같은 신호 대 잡음비, 기본) / same_exposure(같은 노출)",
+    "exposure_s": 0.1,
+    "step_um": null,
+    "line_overhead_s": 10.0,
+    "exposure_mode": "same_snr",
+    "reference_lenses": ["AC508-075-A", "AC508-150-A", "AC508-100-A", "AC508-100-A"],
+    "reference_binning": 8
+  }
+}
