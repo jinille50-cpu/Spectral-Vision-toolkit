@@ -23,6 +23,7 @@ python main.py
 - 컨트롤이 Data / X axis / Baseline / Smoothing / X range / Calibration 그룹으로 구분
 - raw 플롯에서 영역을 드래그해 crop 범위 지정 가능 (Apply 로 적용)
 - 캘리브레이션이 matplotlib 창 대신 앱 안 다이얼로그에서 진행, 잔차 표시
+- 캘리브레이션 피크를 강도 문턱값 없이 레퍼런스 패턴에 자동 매칭 (장비마다 강도가 달라도 동작), 가우시안 피팅으로 중심 보정, 약한 피크(384, 426, 1158) 추가 옵션
 - Esc 로 앱이 꺼지지 않음 (QMainWindow)
 - 로드 전 버튼은 비활성, 잘못된 입력은 상태바 경고 (크래시 없음)
 - sklearn / pandas / matplotlib 의존성 제거

@@ -12,11 +12,14 @@ import numpy as np
 import pywt
 from scipy import sparse, stats
 from scipy.ndimage import uniform_filter1d
-from scipy.signal import find_peaks, savgol_filter
+from scipy.optimize import curve_fit
+from scipy.signal import find_peaks, peak_widths, savgol_filter
 from scipy.sparse.linalg import spsolve
 
 # 사이클로헥산 레퍼런스 피크 (cm^-1)
 CYH_REFERENCE = np.array([801.3, 1028.3, 1266.4, 1444.4])
+# 약한 피크까지 포함한 확장 세트 (ASTM E1840, 200~2000 cm^-1 구간)
+CYH_REFERENCE_EXT = np.array([384.1, 426.3, 801.3, 1028.3, 1157.6, 1266.4, 1444.4])
 
 LASER_PRESETS = ["488", "532", "632.8", "785", "830"]
 SMOOTHING_METHODS = ["Raw Data", "S-G filter", "Moving Average", "Wavelet Denoising"]
@@ -142,10 +145,85 @@ def fit_calibration(measured, reference=CYH_REFERENCE):
     return float(slope), float(intercept)
 
 
-def find_cyh_peaks(y, step):
-    """캘리브레이션 다이얼로그용 피크 검출. prominence = step * 500 (원본과 동일)."""
-    idx, _ = find_peaks(np.asarray(y, dtype=float), prominence=step * 500)
-    return idx
+def gaussian_center(x, y, i):
+    """i번째 점 근처 피크에 가우시안 + 상수 배경을 피팅해 중심 위치를 반환.
+    피팅이 실패하거나 중심이 창 밖으로 나가면 x[i] (꼭짓점 픽셀)를 그대로 반환.
+    반환: (중심, 피팅 파라미터 또는 None, 피팅에 쓴 구간 인덱스 slice)"""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    # 반치폭(FWHM, 점 개수 단위)을 재서 피팅 창을 정함: 꼭짓점 ± 1.5*FWHM
+    w = peak_widths(y, [i], rel_height=0.5)[0][0]
+    half = int(np.clip(np.ceil(1.5 * w), 3, 30))
+    sl = slice(max(i - half, 0), min(i + half + 1, len(y)))
+    xs, ys = x[sl], y[sl]
+    dx = abs(x[min(i + 1, len(x) - 1)] - x[max(i - 1, 0)]) / 2
+    sigma0 = max(w * dx / 2.355, dx)  # FWHM = 2.355 * sigma
+    p0 = [y[i] - ys.min(), x[i], sigma0, ys.min()]
+    try:
+        p, _ = curve_fit(gauss, xs, ys, p0=p0, maxfev=2000)
+    except (RuntimeError, ValueError):
+        return float(x[i]), None, sl
+    if not (min(xs) < p[1] < max(xs)) or p[0] <= 0:
+        return float(x[i]), None, sl
+    return float(p[1]), p, sl
+
+
+def gauss(x, a, mu, sigma, c):
+    return a * np.exp(-0.5 * ((x - mu) / sigma) ** 2) + c
+
+
+def match_cyh_peaks(x, y, reference=CYH_REFERENCE, gaussian=True, tol=None):
+    """사이클로헥산 피크를 레퍼런스에 자동으로 짝지음 (강도 문턱값 없음).
+
+    1) 스펙트럼을 최대값으로 나눠 정규화 -> 장비마다 강도 스케일이 달라도 같은 기준.
+    2) 낮은 상대 prominence(1%)로 후보 피크를 넉넉히 찾음.
+    3) 기본 4개 레퍼런스 패턴(801/1028/1266/1444)을 통째로 옮겨 보며
+       후보 피크와 가장 잘 겹치는 X 오프셋을 찾음 (캘리브레이션 전 어긋남 흡수).
+    4) 각 레퍼런스에 대해 (ref + 오프셋) ± tol 안에서 가장 뚜렷한 후보를 고름.
+    5) gaussian=True면 고른 피크마다 가우시안 피팅으로 중심을 서브픽셀 단위로 구함.
+
+    반환: list of dict(ref, idx, center, fit, sl). 못 찾은 레퍼런스는 빠짐."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    reference = np.asarray(reference, dtype=float)
+    dx = np.median(np.abs(np.diff(x)))
+    if tol is None:
+        tol = max(10.0, 4 * dx)  # 매칭 허용 오차 (cm^-1), 해상도가 낮으면 넓힘
+
+    yn = y / np.max(y)
+    idx, props = find_peaks(yn, prominence=0.01)
+    if len(idx) == 0:
+        return []
+    pos, prom = x[idx], props["prominences"]
+
+    def score(offset):
+        s = 0.0
+        for r in CYH_REFERENCE:
+            near = np.abs(pos - (r + offset)) <= tol
+            if near.any():
+                s += prom[near].max()
+        return s
+
+    # 후보 오프셋: 상위 피크 하나를 기본 레퍼런스 하나에 맞춘 모든 경우
+    top = np.argsort(prom)[::-1][:10]
+    offsets = [pos[k] - r for k in top for r in CYH_REFERENCE]
+    offset = max(offsets, key=score)
+
+    out, used = [], set()
+    for r in reference:
+        near = np.where(np.abs(pos - (r + offset)) <= tol)[0]
+        near = [k for k in near if k not in used]
+        if not near:
+            continue
+        k = max(near, key=lambda k: prom[k])
+        used.add(k)
+        i = int(idx[k])
+        if gaussian:
+            center, fit, sl = gaussian_center(x, y, i)
+        else:
+            center, fit, sl = float(x[i]), None, slice(i, i + 1)
+        out.append(dict(ref=float(r), idx=i, center=center, fit=fit, sl=sl))
+    return out
 
 
 # ---------------------------------------------------------------- 파이프라인

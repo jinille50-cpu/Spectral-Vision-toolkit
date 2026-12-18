@@ -37,6 +37,30 @@ def test_fit_calibration_matches_polyfit_and_rejects_wrong_count():
         core.fit_calibration(measured[:3])
 
 
+def cyh_synthetic(offset, scale, seed=0):
+    """사이클로헥산 비슷한 합성 스펙트럼: 실제 피크가 레퍼런스보다 offset만큼 밀려 있음."""
+    rng = np.random.default_rng(seed)
+    x = np.arange(200, 2000, 2.5)
+    heights = [0.06, 0.08, 1.0, 0.3, 0.07, 0.22, 0.28]
+    y = sum(h * np.exp(-0.5 * ((x - r - offset) / 4) ** 2)
+            for h, r in zip(heights, core.CYH_REFERENCE_EXT))
+    return x, scale * (y + rng.normal(0, 0.004, len(x)))
+
+
+@pytest.mark.parametrize("scale", [1e-2, 1, 1e5])
+@pytest.mark.parametrize("offset", [-25.0, 0.0, 18.3])
+def test_match_cyh_peaks_independent_of_intensity_scale(scale, offset):
+    x, y = cyh_synthetic(offset, scale)
+    for ref in (core.CYH_REFERENCE, core.CYH_REFERENCE_EXT):
+        m = core.match_cyh_peaks(x, y, ref)
+        assert [p["ref"] for p in m] == list(ref)
+        centers = np.array([p["center"] for p in m])
+        # 가우시안 피팅이면 격자(2.5) 보다 훨씬 정확해야 함 (약한 피크는 노이즈로 오차가 더 큼)
+        strong = np.isin(ref, core.CYH_REFERENCE)
+        np.testing.assert_allclose(centers[strong], ref[strong] + offset, atol=0.1)
+        np.testing.assert_allclose(centers, ref + offset, atol=0.8)
+
+
 def test_average_frames_removes_cosmic_ray():
     n_frames, n_px = 10, 200
     Y = np.tile(np.linspace(100, 200, n_px), (n_frames, 1))
